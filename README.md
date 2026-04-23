@@ -29,23 +29,64 @@ O tempo de startup é medido diretamente no `main`, garantindo um cenário mais 
 ```java
 long start = System.nanoTime();
 
-// carga de classes
-Class.forName("java.util.HashMap");
-Class.forName("java.util.ArrayList");
+        // -------------------------
+        // 1. CLASS LOADING (dinâmico)
+        // -------------------------
+        String[] classes = {
+                "java.util.ArrayList",
+                "java.util.HashMap",
+                "java.util.HashSet",
+                "java.util.LinkedList",
+                "java.time.LocalDate",
+                "java.time.LocalDateTime",
+                "java.math.BigDecimal",
+                "java.lang.StringBuilder"
+        };
 
-// alocação
-for (int i = 0; i < 10_000; i++) {
-    new Object();
-}
+        for (int i = 0; i < 2000; i++) {
+            for (String clazz : classes) {
+                Class.forName(clazz);
+            }
+        }
 
-// reflection / metadata
-for (var m : String.class.getDeclaredMethods()) {
-    m.getName();
-}
+        // -------------------------
+        // 2. REFLECTION / METADATA
+        // -------------------------
+        for (String clazz : classes) {
+            Class<?> c = Class.forName(clazz);
 
-long end = System.nanoTime();
+            Method[] methods = c.getDeclaredMethods();
+            for (Method m : methods) {
+                m.getName(); // força metadata
+            }
+        }
 
-System.out.println("STARTUP_MS=" + (end - start) / 1_000_000);
+        // -------------------------
+        // 3. ALOCAÇÃO + INICIALIZAÇÃO
+        // -------------------------
+        List<Object> list = new ArrayList<>();
+
+        for (int i = 0; i < 2_000_000; i++) {
+            list.add(new HashMap<>());
+        }
+
+        // -------------------------
+        // 4. INICIALIZAÇÃO EXTRA (collections + objetos)
+        // -------------------------
+        Map<String, String> map = new HashMap<>();
+
+        for (int i = 0; i < 200_000; i++) {
+            map.put("key" + i, "value" + i);
+        }
+
+        // evita otimização agressiva da JVM
+        if (list.size() == 0) {
+            System.out.println("noop");
+        }
+
+        long end = System.nanoTime();
+
+        System.out.println("STARTUP_MS=" + ((end - start) / 1_000_000));
 ```
 ## ⚙️ Pré-requisitos
 
